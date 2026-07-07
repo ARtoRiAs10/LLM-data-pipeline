@@ -1,0 +1,31 @@
+# --- Core data pipeline ---
+pyspark==3.5.1
+kafka-python==2.0.2
+datasketch==1.6.4
+langdetect==1.0.9
+tokenizers==0.19.1
+pyarrow>=14.0.0
+pandas>=2.0.0
+
+# --- Training ---
+torch>=2.1.0
+
+# --- Orchestration ---
+apache-airflow==2.9.3
+
+# --- Dashboard ---
+streamlit>=1.35.0
+
+# --- Testing ---
+pytest>=7.4.0
+
+# NOTE on installing apache-airflow:
+# Airflow pins many transitive dependencies tightly. If `pip install -r requirements.txt`
+# fails to resolve, install Airflow separately with its official constraints file, e.g.:
+#   AIRFLOW_VERSION=2.9.3
+#   PYTHON_VERSION=3.11
+#   pip install "apache-airflow==${AIRFLOW_VERSION}" --constraint \
+#     "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
+# The rest of the project (Kafka producer, Spark job, tests, training, dashboard)
+# does not depend on Airflow being importable, so you can skip it entirely if you
+# only want to run the pipeline manually rather than through the DAG.
