@@ -3,5 +3,5 @@ pytest>=9.2.0
 pytest-cov>=4.1.0
 pytest-bdd>=9.0.1
 ruff>=0.5.0
-bandit>=1.7.0
+bandit>=1.9.4
 pip-audit>=2.7.0
