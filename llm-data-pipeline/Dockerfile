@@ -1,7 +1,7 @@
 # Dashboard image (Streamlit). The pipeline/training jobs are not containerised
 # here: they need Spark/Java and GPUs and are run via spark-submit / torchrun
 # on the host or cluster (see docs/runbook.md).
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
