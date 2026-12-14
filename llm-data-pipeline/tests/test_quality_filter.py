@@ -41,8 +41,9 @@ def test_quality_filter_rejects_crafted_low_quality_spam_example():
 def test_quality_filter_rejects_gibberish_via_perplexity_or_alpha_checks():
     verdict = assess_quality(make_doc(GIBBERISH_TEXT))
     assert verdict.passed is False
-    assert any(r in verdict.reasons for r in ("high_perplexity", "disallowed_language",
-                                               "low_alpha_ratio"))
+    assert any(
+        r in verdict.reasons for r in ("high_perplexity", "disallowed_language", "low_alpha_ratio")
+    )
 
 
 def test_pseudo_perplexity_is_lower_for_fluent_text_than_gibberish():

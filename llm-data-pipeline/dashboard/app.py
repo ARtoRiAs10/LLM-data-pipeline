@@ -12,8 +12,7 @@ these charts populate from the actual files those scripts write.
 Run:
     streamlit run dashboard/app.py
 """
-import glob
-import json
+
 import os
 import sys
 import time
@@ -22,6 +21,9 @@ import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from loaders import load_jsonl, load_lineage
+
 from config import METRICS_DIR, SHARDS_DIR
 
 PIPELINE_METRICS_PATH = os.path.join(METRICS_DIR, "pipeline_metrics.jsonl")
@@ -30,36 +32,27 @@ TRAIN_METRICS_PATH = os.path.join(METRICS_DIR, "train_metrics.jsonl")
 st.set_page_config(page_title="LLM Pretraining Data Pipeline", layout="wide")
 
 
-def load_jsonl(path: str) -> pd.DataFrame:
-    if not os.path.exists(path):
-        return pd.DataFrame()
-    rows = []
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                rows.append(json.loads(line))
-    return pd.DataFrame(rows)
-
-
-def load_lineage() -> pd.DataFrame:
-    rows = []
-    for path in glob.glob(os.path.join(SHARDS_DIR, "*.lineage.json")):
-        with open(path, encoding="utf-8") as f:
-            rows.append(json.load(f))
-    return pd.DataFrame(rows)
-
-
 st.title("LLM Pretraining Data Pipeline — Live Dashboard")
 st.caption("All numbers below are read directly from pipeline logs / shard metadata on disk.")
 
-auto_refresh = st.sidebar.checkbox("Auto-refresh every 5s", value=True)
+# DASHBOARD_AUTO_REFRESH=0 disables the 5s rerun loop (useful for tests,
+# screenshots and low-power deployments); default behaviour is unchanged.
+_auto_refresh_env = os.environ.get("DASHBOARD_AUTO_REFRESH", "1").lower()
+auto_refresh = st.sidebar.checkbox(
+    "Auto-refresh every 5s", value=_auto_refresh_env not in ("0", "false", "no", "off")
+)
 if st.sidebar.button("Refresh now") or auto_refresh:
     pass  # rerun logic handled at bottom of script
 
-pipeline_df = load_jsonl(PIPELINE_METRICS_PATH)
-train_df = load_jsonl(TRAIN_METRICS_PATH)
-lineage_df = load_lineage()
+pipeline_df, skipped_pipeline = load_jsonl(PIPELINE_METRICS_PATH)
+train_df, skipped_train = load_jsonl(TRAIN_METRICS_PATH)
+lineage_df, skipped_lineage = load_lineage(SHARDS_DIR)
+skipped_total = skipped_pipeline + skipped_train + skipped_lineage
+if skipped_total:
+    st.warning(
+        f"Skipped {skipped_total} malformed log/lineage record(s) "
+        "(possibly a torn append after a crash)."
+    )
 
 # ---------------------------------------------------------------- overview
 col1, col2, col3, col4 = st.columns(4)
@@ -73,8 +66,10 @@ if not pipeline_df.empty:
     col3.metric("Avg dedup rate", f"{avg_dedup_rate:.1%}")
     col4.metric("Avg quality rejection rate", f"{avg_reject_rate:.1%}")
 else:
-    st.info("No pipeline runs logged yet. Run `spark-submit spark_pipeline/pipeline_job.py "
-            "--mode batch` (after producing some raw data) to populate this dashboard.")
+    st.info(
+        "No pipeline runs logged yet. Run `spark-submit spark_pipeline/pipeline_job.py "
+        "--mode batch` (after producing some raw data) to populate this dashboard."
+    )
 
 st.divider()
 
@@ -84,11 +79,25 @@ if not pipeline_df.empty:
     pdf = pipeline_df.copy()
     pdf["run_time"] = pd.to_datetime(pdf["timestamp"], unit="s")
     st.line_chart(pdf.set_index("run_time")[["throughput_docs_per_sec"]])
+    # BUGFIX: sort BEFORE selecting display columns -- the old code sorted
+    # the selected frame by "run_time", which is not among the selected
+    # columns, so the dashboard crashed with KeyError whenever any pipeline
+    # metrics existed.
+    pdf_sorted = pdf.sort_values("run_time", ascending=False)
     st.dataframe(
-        pdf[["run_id", "mode", "n_raw_documents", "n_after_dedup", "n_after_quality_filter",
-             "n_output_shards", "elapsed_seconds", "throughput_docs_per_sec"]]
-        .sort_values("run_time" if "run_time" in pdf else "run_id", ascending=False),
-        use_container_width=True,
+        pdf_sorted[
+            [
+                "run_id",
+                "mode",
+                "n_raw_documents",
+                "n_after_dedup",
+                "n_after_quality_filter",
+                "n_output_shards",
+                "elapsed_seconds",
+                "throughput_docs_per_sec",
+            ]
+        ],
+        width="stretch",
     )
 else:
     st.write("No data yet.")
@@ -104,7 +113,8 @@ with col_a:
         dedup_long = pipeline_df.melt(
             id_vars=["run_id"],
             value_vars=["n_exact_duplicates_removed", "n_near_duplicates_removed"],
-            var_name="dup_type", value_name="count",
+            var_name="dup_type",
+            value_name="count",
         )
         st.bar_chart(dedup_long, x="run_id", y="count", color="dup_type")
         st.line_chart(pipeline_df.set_index("run_id")[["dedup_rate"]])
@@ -134,12 +144,23 @@ st.divider()
 # ---------------------------------------------------------------- lineage
 st.subheader("Shard Lineage / Provenance")
 if not lineage_df.empty:
-    st.write(f"{len(lineage_df)} shards tracked, "
-             f"pipeline versions in use: {sorted(lineage_df['pipeline_version'].unique())}")
+    st.write(
+        f"{len(lineage_df)} shards tracked, "
+        f"pipeline versions in use: {sorted(lineage_df['pipeline_version'].unique())}"
+    )
     st.dataframe(
-        lineage_df[["shard_id", "run_id", "pipeline_version", "n_documents",
-                    "source_id_counts", "dedup_summary", "quality_summary"]],
-        use_container_width=True,
+        lineage_df[
+            [
+                "shard_id",
+                "run_id",
+                "pipeline_version",
+                "n_documents",
+                "source_id_counts",
+                "dedup_summary",
+                "quality_summary",
+            ]
+        ],
+        width="stretch",
     )
 else:
     st.write("No shards produced yet.")
@@ -154,8 +175,10 @@ if not train_df.empty:
         st.line_chart(grp.set_index("step")[["loss"]])
         st.line_chart(grp.set_index("step")[["tokens_per_sec"]])
 else:
-    st.write("No training runs logged yet. Launch `python -m training.train_ddp` "
-             "(or let the Airflow DAG's final task do it) to populate this section.")
+    st.write(
+        "No training runs logged yet. Launch `python -m training.train_ddp` "
+        "(or let the Airflow DAG's final task do it) to populate this section."
+    )
 
 if auto_refresh:
     time.sleep(5)

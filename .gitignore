@@ -1,0 +1,26 @@
+# Repo root -- app code lives in llm-data-pipeline/ (layout preserved).
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+*.tmp
+# The production-upgrade skill brief is a local working document, never an
+# artifact of this repo (see task instructions: do not commit SKILL.md).
+SKILL.md
+llm-data-pipeline/data/raw/*
+llm-data-pipeline/data/processed/*
+llm-data-pipeline/data/shards/*
+llm-data-pipeline/data/metrics/*
+llm-data-pipeline/data/tokenizer/*
+llm-data-pipeline/data/checkpoints/*
+!llm-data-pipeline/data/raw/.gitkeep
+!llm-data-pipeline/data/processed/.gitkeep
+!llm-data-pipeline/data/shards/.gitkeep
+!llm-data-pipeline/data/metrics/.gitkeep
+!llm-data-pipeline/data/tokenizer/.gitkeep
+!llm-data-pipeline/data/checkpoints/.gitkeep

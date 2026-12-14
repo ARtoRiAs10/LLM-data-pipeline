@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+data/raw/*
+data/processed/*
+data/shards/*
+data/metrics/*
+data/tokenizer/*
+data/checkpoints/*
+!data/*/.gitkeep
+.env
+*.pt
+*.parquet
+.git/

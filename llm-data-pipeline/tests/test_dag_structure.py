@@ -9,6 +9,7 @@ If the `airflow` package isn't installed in the environment running the
 tests, this module is skipped rather than failing the whole suite, since
 Airflow is a heavy optional dependency for local unit-test runs.
 """
+
 import os
 import sys
 
@@ -16,15 +17,18 @@ import pytest
 
 airflow = pytest.importorskip("airflow", reason="apache-airflow not installed")
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                 "airflow_dags"))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "airflow_dags")
+)
 
 
 @pytest.fixture(scope="module")
 def dag():
     from airflow.models import DagBag
-    dag_folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                               "airflow_dags")
+
+    dag_folder = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "airflow_dags"
+    )
     dagbag = DagBag(dag_folder=dag_folder, include_examples=False)
     assert not dagbag.import_errors, f"DAG import errors: {dagbag.import_errors}"
     d = dagbag.get_dag("llm_pretraining_pipeline")

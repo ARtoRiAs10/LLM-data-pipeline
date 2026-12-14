@@ -18,17 +18,28 @@ Each check is independently unit-testable and the combined `assess_quality`
 function returns a structured verdict used both to filter and to log
 per-reason rejection-rate metrics.
 """
+
 import math
 import re
-from collections import Counter
 from dataclasses import dataclass, field
 
-from langdetect import detect, LangDetectException
+from langdetect import DetectorFactory, LangDetectException, detect
 
 from config import (
-    MIN_DOC_CHARS, MAX_DOC_CHARS, MIN_ALPHA_RATIO, MAX_SYMBOL_RATIO,
-    MIN_MEAN_WORD_LEN, MAX_MEAN_WORD_LEN, ALLOWED_LANGUAGES, MAX_PSEUDO_PERPLEXITY,
+    ALLOWED_LANGUAGES,
+    MAX_DOC_CHARS,
+    MAX_MEAN_WORD_LEN,
+    MAX_PSEUDO_PERPLEXITY,
+    MAX_SYMBOL_RATIO,
+    MIN_ALPHA_RATIO,
+    MIN_DOC_CHARS,
+    MIN_MEAN_WORD_LEN,
 )
+
+# langdetect's detector samples n-grams using a PRNG seeded from entropy by
+# default, which makes verdicts (and tests) flaky run-to-run. Pin the seed.
+DetectorFactory.seed = 0
+_LANG_DETECT_MAX_CHARS = 2000
 
 # A small reference unigram frequency table (log-probabilities) built from
 # common English word frequencies. In production this would be loaded from a
@@ -70,21 +81,24 @@ def pseudo_perplexity(text: str) -> float:
     if not words:
         return MAX_PSEUDO_PERPLEXITY + 1
 
+    logprob = _UNIGRAM_LOGPROB
+    unk_logprob = _UNK_LOGPROB
     logprob_sum = 0.0
     unk_count = 0
     for w in words:
-        if w in _COMMON_WORD_SET:
-            logprob_sum += _UNIGRAM_LOGPROB[w]
-        else:
-            logprob_sum += _UNK_LOGPROB
+        lp = logprob.get(w)
+        if lp is None:
+            logprob_sum += unk_logprob
             unk_count += 1
+        else:
+            logprob_sum += lp
 
     avg_neg_logprob = -logprob_sum / len(words)
     unk_ratio = unk_count / len(words)
     # gibberish tends to be almost entirely unrecognized "words"; fluent text
     # with technical terms is still mostly common function words (the, of,
     # to, ...), so unk_ratio alone is a strong discriminator.
-    score = math.exp(avg_neg_logprob) * (1.0 + 6.0 * (unk_ratio ** 2))
+    score = math.exp(avg_neg_logprob) * (1.0 + 6.0 * (unk_ratio**2))
     return score
 
 
@@ -104,7 +118,7 @@ def char_composition(text: str) -> dict:
 
 def detect_language(text: str) -> str | None:
     try:
-        return detect(text)
+        return detect(text[:_LANG_DETECT_MAX_CHARS])
     except LangDetectException:
         return None
 
@@ -118,6 +132,11 @@ class QualityVerdict:
 
 
 def assess_quality(doc: dict) -> QualityVerdict:
+    if not isinstance(doc, dict) or not isinstance(doc.get("text"), str):
+        raise ValueError(
+            "assess_quality expects a dict with a string 'text' field; "
+            "run spark_pipeline.schema.validate_documents at the boundary"
+        )
     text = doc["text"]
     reasons = []
     stats = {}
@@ -145,17 +164,18 @@ def assess_quality(doc: dict) -> QualityVerdict:
         if lang not in ALLOWED_LANGUAGES:
             reasons.append("disallowed_language")
 
-    ppx = pseudo_perplexity(text)
-    stats["pseudo_perplexity"] = ppx
-    if ppx > MAX_PSEUDO_PERPLEXITY:
-        reasons.append("high_perplexity")
+    if n_chars >= MIN_DOC_CHARS:
+        ppx = pseudo_perplexity(text)
+        stats["pseudo_perplexity"] = ppx
+        if ppx > MAX_PSEUDO_PERPLEXITY:
+            reasons.append("high_perplexity")
 
-    return QualityVerdict(doc_id=doc["doc_id"], passed=(len(reasons) == 0),
-                           reasons=reasons, stats=stats)
+    return QualityVerdict(
+        doc_id=doc.get("doc_id", ""), passed=(len(reasons) == 0), reasons=reasons, stats=stats
+    )
 
 
 def filter_documents(docs: list[dict]) -> tuple[list[dict], list[QualityVerdict]]:
     verdicts = [assess_quality(d) for d in docs]
-    passed_ids = {v.doc_id for v in verdicts if v.passed}
-    kept = [d for d in docs if d["doc_id"] in passed_ids]
+    kept = [d for d, v in zip(docs, verdicts, strict=True) if v.passed]
     return kept, verdicts

@@ -7,6 +7,7 @@ and instant - handy for a first local run / for the pytest fixtures.
 Usage:
     python scripts/generate_sample_data.py --n 3000
 """
+
 import argparse
 import json
 import os

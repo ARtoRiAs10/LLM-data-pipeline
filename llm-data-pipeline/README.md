@@ -1,5 +1,10 @@
 # LLM Pretraining Data Infrastructure
 
+> Production-grade upgrade (1.4.0): see the [root README](../README.md) for
+> benchmark results, the X-improved-Y-by-Z table, and the OWASP checklist;
+> [AUDIT.md](../AUDIT.md) for the full findings list. This page is the
+> detailed runbook. License: **GNU GPL-3.0-or-later** (changed from Apache-2.0).
+
 A runnable, small-scale version of the data-engineering stack that real LLM
 pretraining teams spend most of their time on: continuous multi-source
 ingestion, large-scale dedup/quality-filter/tokenize/shard processing,
@@ -21,9 +26,9 @@ raw docs (Kafka, multi-source) --> Spark pipeline --> sharded Parquet --> DDP tr
 ```
 llm-data-pipeline/
 ├── config.py                     # single source of truth for paths/thresholds/versions
-├── requirements.txt
+├── requirements.txt  # core deps (+ requirements-ml/-ops/-dev.txt)
 ├── docker-compose.yml            # optional local Kafka broker (for true streaming mode)
-├── pytest.ini
+├── pyproject.toml  # ruff + pytest + coverage config
 │
 ├── kafka_stream/
 │   ├── sample_sources.py         # synthetic multi-source document generator (tags source_id)
@@ -108,20 +113,28 @@ llm-data-pipeline/
 
 ## Setup
 
+Python **3.11–3.12** (the Airflow/PySpark pins in `requirements-ops.txt` do
+not support 3.13). Dependencies are split — install only what you need:
+
 ```bash
 cd llm-data-pipeline
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt          # core: producer fallback, pipeline, tokenize, tests
+pip install -r requirements-ml.txt       # + torch (training/)
+pip install -r requirements-ops.txt      # + pyspark, apache-airflow, streamlit
+pip install -r requirements-dev.txt      # + pytest-bdd, ruff, bandit, pip-audit
+cp .env.example .env                     # optional; no secrets required by design
 ```
 
 Notes:
-- **PySpark** needs a JDK on `PATH` (Java 8/11/17). `sudo apt install openjdk-17-jdk-headless` on Debian/Ubuntu.
-- **Airflow** pins dependencies tightly; if the combined `requirements.txt`
-  install fails to resolve, install Airflow separately using its official
-  constraints file (see the comment at the bottom of `requirements.txt`).
-  Nothing else in the repo requires Airflow to be importable - you can run
-  every stage manually without it.
-- **Torch**: CPU-only is fine for the toy corpus (`pip install torch`).
+- **PySpark** needs a JDK 8/11/17 on `PATH` (not 21+). `sudo apt install openjdk-17-jdk-headless` on Debian/Ubuntu.
+- **Airflow** pins dependencies tightly; if the combined install fails to
+  resolve, install Airflow separately using its official constraints file
+  (see the comment in `requirements-ops.txt`). Nothing else in the repo
+  requires Airflow importable — every stage runs manually without it, and
+  the DAG structure is also guarded by an Airflow-free AST test.
+- **Torch**: CPU-only is fine for the toy corpus
+  (`pip install torch --index-url https://download.pytorch.org/whl/cpu`).
 
 ## Running it end to end
 
@@ -222,33 +235,57 @@ files.
 ## Running the tests
 
 ```bash
-pytest -v
+pip install -r requirements-dev.txt    # + requirements-ml.txt for the torch tests
+ruff check . && ruff format --check .
+pytest -q                              # unit + integration + BDD (122 collected)
+pytest --cov -q                        # coverage gate: 78% (full suite, torch installed)
+python benchmarks/bench.py --n 2000 --repeat 3
 ```
 
-- `test_dedup.py` - exact dedup removes a verbatim repeat; near-dup dedup
-  removes a crafted near-duplicate pair (via MinHash/LSH) while keeping a
-  genuinely distinct document; a combined test exercises both together.
-- `test_quality_filter.py` - accepts a fluent paragraph; rejects a crafted
-  low-quality/spam example and a gibberish example, checking specific
-  rejection reasons.
-- `test_tokenizer.py` - trains a tokenizer on a small corpus and checks
-  encoded documents round-trip through BOS/EOS wrapping correctly.
-- `test_dag_structure.py` - loads the DAG via Airflow's `DagBag`, asserts the
-  exact task set and dependency edges, and independently verifies
-  acyclicity via topological sort - **no task is ever executed** (a
-  monkeypatch on `BashOperator.execute` asserts this). This test is skipped
-  automatically (`pytest.importorskip`) if `apache-airflow` isn't installed,
-  since it's a heavy optional dependency for a pure unit-test run.
+- **Unit/integration** (`tests/test_*.py`): dedup, quality filter (+ guards:
+  determinism, doc-id collisions, malformed docs), tokenizer, config
+  validation, schema quarantine, lineage, metrics formulas, core pipeline
+  end-to-end (shards + lineage + metrics), producer/sample sources
+  (seeded reproducibility), dataset window semantics vs. the reference
+  implementation, model shapes/validation/tiny-overfit, a real subprocess
+  training smoke run, dashboard loaders + Streamlit AppTest smoke.
+- **BDD** (`tests/pipeline.feature`, `tests/training.feature` via pytest-bdd):
+  user-visible behaviour in Given/When/Then form — exact-dedup keeps distinct
+  docs, fluent-vs-spam quality verdicts, quarantine counting, e2e shard/lineage
+  output, model forward/backward, dataset windows.
+- **DAG structure** (`test_dag_ast.py` + `test_dag_structure.py`): task set,
+  dependency order, acyclicity, `execution_timeout`s and shell-quoting are
+  checked without executing any task. The DagBag-based test needs
+  `apache-airflow` installed and **skips cleanly** (1 skipped) without it.
+- Torch-dependent modules skip cleanly when torch is absent
+  (`pytest.importorskip`); streamlit-dependent smoke test likewise.
 
-All of `test_dedup.py`, `test_quality_filter.py`, and `test_tokenizer.py` were
-verified to pass with `pytest -q` during development (10 passed); the DAG
-test was verified with `apache-airflow` installed in a separate environment
-and correctly skips (rather than failing) when Airflow isn't present.
+Raw results of the 1.4.0 before/after benchmarks are in
+[`../BENCHMARKS.md`](../BENCHMARKS.md).
+
+## Reproducibility notes (1.4.0)
+
+- Language detection is seeded (`DetectorFactory.seed = 0`) — verdicts are
+  deterministic run-to-run; detection input is capped at 2000 chars.
+- Synthetic corpora are reproducible via `emit_batch(..., seed=42)` /
+  `producer --seed 42` / `training --seed 42` (training also gained grad
+  clipping, `--grad-clip`, and real epoch logging).
+- Records failing schema validation are **quarantined** (counted in
+  pipeline metrics as `n_quarantined` + `quarantine:*` reasons), never
+  silently dropped and never crash the run.
+- Shard/lineage/tokenizer/checkpoint writes are atomic (tmp + rename);
+  rerunning the same `run_id` overwrites its shards (idempotent backfills).
 
 ## Configuration
 
-Every tunable (paths, Kafka topic, dedup thresholds, quality thresholds,
-vocab size, shard size, sequence length, pipeline version string) lives in
-`config.py`. Override the on-disk root for all data via the `PIPELINE_ROOT`
-environment variable (useful for pointing the Airflow DAG's bash tasks and
-CLI scripts at the same checkout).
+`config.py` is the single, typed entry point (`load_config()`): import has
+no filesystem side effects (call `config.ensure_dirs()`; the pipeline job
+and producer do). Invalid environment values fail fast with an error naming
+the variable. Every tunable — Kafka topic, paths under `PIPELINE_ROOT`
+(must be an existing directory), quality thresholds, language allowlist
+(`ALLOWED_LANGUAGES=en,fr`), MinHash/LSH parameters, vocab size, shard size
+(`DOCS_PER_SHARD`), `SEQ_LEN`, pipeline version — is settable via env
+(see `.env.example` for the list; defaults match [`config.py`](config.py)).
+
+Dashboard: set `DASHBOARD_AUTO_REFRESH=0` to disable the 5-second auto-refresh
+loop (tests, screenshots, low-power hosts). Default behaviour is unchanged.
