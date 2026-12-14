@@ -24,3 +24,5 @@ llm-data-pipeline/data/checkpoints/*
 !llm-data-pipeline/data/metrics/.gitkeep
 !llm-data-pipeline/data/tokenizer/.gitkeep
 !llm-data-pipeline/data/checkpoints/.gitkeep
+# Streamlit Cloud secrets (set real values in the cloud UI, never commit)
+.streamlit/secrets.toml

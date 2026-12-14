@@ -69,7 +69,7 @@ jobs:
           cache: pip
           cache-dependency-path: llm-data-pipeline/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: pip-audit -r requirements.txt -r requirements-dev.txt --strict
+      - run: pip-audit -r requirements.txt -r requirements-dev.txt -r ../requirements.txt --strict
       # Ops/ml pins (airflow 2.9.3 / pyspark 3.5.1) are known-old; audit them
       # non-blocking until the major upgrade lands (see docs/owasp-checklist.md).
       - run: pip-audit -r requirements-ml.txt -r requirements-ops.txt || echo "::warning::vulnerabilities in ops/ml pins (tracked, see docs/owasp-checklist.md)"

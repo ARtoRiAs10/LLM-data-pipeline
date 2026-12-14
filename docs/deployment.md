@@ -99,3 +99,28 @@ image separately — point its DAG folder at `airflow_dags/llm_pretraining_dag.p
 and set `PIPELINE_ROOT` to the same data volume. Validation status: manifests
 are schema-checked by `tests/test_deployment_files.py` in CI and Dockerfiles
 are built in CI; no live cluster run was performed for 1.4.0 (see AUDIT.md).
+
+## 3. Streamlit & similar PaaS hosting (dashboard ONLY)
+
+The **dashboard** is a plain Streamlit app — it deploys anywhere Streamlit
+runs. The **pipeline, producer and training jobs do not**: Streamlit
+Community Cloud and friends are frontend hosts with ephemeral filesystems,
+no Spark/Kafka/GPU, and no long-running background jobs. Those stay on
+Compose/k8s/a VM (sections 1–2). The often-confusing part: the dashboard
+reads `data/metrics/*.jsonl` + `data/shards/*.lineage.json` from local disk,
+so on a stateless host it starts empty until you sync those files/dirs in
+(copy them in, mount a volume, or deploy a shared data dir — production
+multi-host setups should put metrics/lineage on object storage and point
+`PIPELINE_ROOT` there).
+
+| Platform | How | Notes |
+|---|---|---|
+| **Streamlit Community Cloud** | share.streamlit.io → New app → this repo, branch `production-grade-upgrade` (or `main` after merge), **Main file path:** `llm-data-pipeline/dashboard/app.py`, Python 3.12 | The builder auto-installs the **repo-root** `requirements.txt` (dashboard-only: streamlit+pandas — added for exactly this), applies `.streamlit/config.toml`, supports private repos for your connected account. Set env/secret `DASHBOARD_AUTO_REFRESH=0` (Advanced settings/secrets) so it doesn't rerun every 5s. No persistent disk: metrics uploads won't survive redeploys |
+| **Hugging Face Spaces** | Create a Space with Docker SDK and this `Dockerfile` (or push image to your namespace) | Spaces give the container the app port via their proxy; persistent storage is anpaid add-on — same data caveat |
+| **Render / Fly.io / Railway** | Web service from `llm-data-pipeline/Dockerfile` | Honours the injected `$PORT` (CMD + healthcheck are PORT-aware) and `/healthz`; mount a persistent disk at `/app/data` if you want metrics to survive restarts. Terminate TLS/auth at the platform edge — Streamlit has none built in |
+| **Posit Connect** | Publish the app directory (`dashboard/` + `config.py`) as a Streamlit app | Enterprise/internal hosting; same local-files caveat |
+
+Suggested production shape: **pipeline + training on k8s/VM writing metrics
+and lineage to shared storage; dashboard alone on Streamlit Cloud/PaaS
+pointed at that storage** (`PIPELINE_ROOT`/`METRICS_DIR` via `config.py`
+env vars). Do not try to run `spark-submit` inside a Streamlit app process.

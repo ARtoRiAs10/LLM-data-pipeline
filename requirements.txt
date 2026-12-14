@@ -1,0 +1,7 @@
+# Dashboard-only dependencies for Streamlit Community Cloud / PaaS deploys
+# (the cloud builder looks for requirements.txt at the REPO ROOT).
+# This is NOT the pipeline's requirement set -- see llm-data-pipeline/:
+#   requirements.txt (core) / requirements-ml.txt / requirements-ops.txt
+# The dashboard imports only streamlit + pandas (+ stdlib config/loaders).
+streamlit>=1.51.0
+pandas>=2.0.0

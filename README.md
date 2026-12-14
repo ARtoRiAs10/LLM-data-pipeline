@@ -48,7 +48,10 @@ Optional extras: `requirements-ml.txt` (torch training), `requirements-ops.txt`
 Docker images for every component (dashboard service, Spark pipeline +
 producer job, training job), Compose profiles, and Kubernetes manifests
 under [`deploy/k8s/`](deploy/k8s/) — build/push/apply steps, GPU notes, and
-rollback in [docs/deployment.md](docs/deployment.md).
+rollback in [docs/deployment.md](docs/deployment.md). The **dashboard alone**
+also deploys to Streamlit Community Cloud / Hugging Face Spaces /
+Render / Fly.io (repo-root `requirements.txt` + `.streamlit/config.toml`
+are wired for that; the pipeline/training jobs need a server/cluster).
 
 ## Configuration
 

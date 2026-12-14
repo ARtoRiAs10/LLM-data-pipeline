@@ -104,3 +104,24 @@ def test_kustomization_lists_all_applied_files():
     ):
         assert name in doc["resources"], name
     assert "ingress.yaml" not in doc["resources"]  # needs real host/TLS first
+
+
+def test_streamlit_cloud_dashboard_requirements_and_config():
+    """Root requirements.txt is what Streamlit Community Cloud installs."""
+    req = open(os.path.join(ROOT, "requirements.txt")).read()
+    assert "streamlit" in req and "pandas" in req
+    # dashboard-only: heavy pipeline deps must not leak into the cloud app
+    for heavy in ("torch", "airflow", "pyspark", "datasketch", "kafka"):
+        assert heavy not in req, heavy
+    import tomllib
+
+    with open(os.path.join(ROOT, ".streamlit", "config.toml"), "rb") as f:
+        cfg = tomllib.load(f)
+    assert cfg["server"]["headless"] is True
+    assert cfg["browser"]["gatherUsageStats"] is False
+
+
+def test_dashboard_dockerfile_honours_paas_port():
+    text = open(os.path.join(PROJ, "Dockerfile")).read()
+    assert "${PORT:-8501}" in text  # Render/Fly/Railway inject $PORT
+    assert "JSONArgsRecommended" in text  # shell-form CMD is intentional, documented

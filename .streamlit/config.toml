@@ -1,0 +1,9 @@
+# Streamlit server config. Applied automatically by Streamlit Community
+# Cloud, `streamlit run`, and the Docker image (it sits at the repo root;
+# the Docker build copies the dashboard code, see llm-data-pipeline/Dockerfile).
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+enableXsrfProtection = true
