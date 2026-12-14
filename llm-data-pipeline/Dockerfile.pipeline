@@ -1,0 +1,34 @@
+# Batch/streaming Spark pipeline job (also hosts the Kafka producer via MODE).
+# PySpark 3.5.1 requires JDK 8/11/17 — do not bump the base to Java 21+.
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIPELINE_ROOT=/app \
+    JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 \
+    MODE=batch
+
+# openjdk-17-jre-headless: Spark 3.5.1 runtime. Clean apt lists in same layer.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openjdk-17-jre-headless \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install -r requirements.txt "pyspark==3.5.1"
+
+COPY config.py ./
+COPY deploy-entrypoint.sh ./
+COPY kafka_stream/ ./kafka_stream/
+COPY spark_pipeline/ ./spark_pipeline/
+COPY scripts/ ./scripts/
+RUN useradd --create-home --uid 10002 appuser \
+    && mkdir -p data/raw data/processed data/shards data/metrics data/tokenizer data/checkpoints \
+    && chown -R appuser:appuser /app/data \
+    && chmod +x deploy-entrypoint.sh
+USER appuser
+
+VOLUME ["/app/data"]
+# No HEALTHCHECK: this is a batch Job, not a long-running service.
+# Liveness in Kubernetes is bounded by activeDeadlineSeconds instead.
+ENTRYPOINT ["/app/deploy-entrypoint.sh"]

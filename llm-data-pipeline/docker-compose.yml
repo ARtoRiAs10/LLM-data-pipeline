@@ -1,4 +1,5 @@
-# Local Kafka broker for true streaming mode, plus the dashboard.
+# Local Kafka broker for true streaming mode, plus the pipeline, training
+# and dashboard services (see docs/deployment.md).
 # Batch mode needs none of this. Ports bind to localhost only (OWASP:
 # infrastructure services must not be exposed on all interfaces by default).
 #
@@ -50,6 +51,34 @@ services:
       - kafka
     ports:
       - "127.0.0.1:8501:8501"
+    environment:
+      PIPELINE_ROOT: /app
+    volumes:
+      - ./data:/app/data
+
+  # One-shot batch pipeline: reads ./data/raw, writes shards+metrics.
+  #   docker compose --profile pipeline run --rm pipeline
+  # Producer (file fallback or Kafka): MODE=producer (see entrypoint).
+  pipeline:
+    profiles: ["pipeline"]
+    build:
+      context: .
+      dockerfile: Dockerfile.pipeline
+    image: llm-data-pipeline:local
+    environment:
+      PIPELINE_ROOT: /app
+      MODE: batch
+    volumes:
+      - ./data:/app/data
+
+  # Training smoke job (CPU): reads ./data/shards, writes checkpoints/metrics.
+  #   docker compose --profile train run --rm train --steps 200 --batch-size 8
+  train:
+    profiles: ["train"]
+    build:
+      context: .
+      dockerfile: Dockerfile.train
+    image: llm-data-pipeline-train:local
     environment:
       PIPELINE_ROOT: /app
     volumes:

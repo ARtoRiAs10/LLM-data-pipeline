@@ -1,0 +1,24 @@
+# Training job (CPU build; for GPU, swap the torch index for the CUDA wheel
+# matching your driver and give the pod a GPU — see docs/deployment.md).
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIPELINE_ROOT=/app
+
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install -r requirements.txt \
+    && pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+COPY config.py ./
+COPY spark_pipeline/ ./spark_pipeline/
+COPY training/ ./training/
+RUN useradd --create-home --uid 10003 appuser \
+    && mkdir -p data/shards data/metrics data/tokenizer data/checkpoints \
+    && chown -R appuser:appuser /app/data
+USER appuser
+
+VOLUME ["/app/data"]
+ENTRYPOINT ["python", "-m", "training.train_ddp"]
+CMD ["--steps", "500", "--batch-size", "8"]

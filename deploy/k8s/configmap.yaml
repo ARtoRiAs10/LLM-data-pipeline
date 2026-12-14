@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm-pipeline-config
+  namespace: llm-pipeline
+data:
+  # Data lives on the PVC mounted at /data; config.py appends data/<subdir>.
+  PIPELINE_ROOT: "/data"
+  PIPELINE_VERSION: "v1.4.0"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka.llm-pipeline.svc.cluster.local:9092"
+  KAFKA_TOPIC: "raw-documents"
+  # Non-secret threshold overrides (validated by config.load_config):
+  DOCS_PER_SHARD: "500"
+  SEQ_LEN: "512"

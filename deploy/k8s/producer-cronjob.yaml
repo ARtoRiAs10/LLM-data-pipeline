@@ -1,0 +1,42 @@
+# Hourly synthetic-data producer. For real sources, replace MODE=producer
+# with your own ingestion image and set KAFKA_BOOTSTRAP_SERVERS (ConfigMap).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: producer-schedule
+  namespace: llm-pipeline
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10002
+            fsGroup: 10002
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: producer
+              image: registry.example.com/llm-data-pipeline:1.4.0
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - configMapRef: { name: llm-pipeline-config }
+              env:
+                - { name: MODE, value: "producer" }
+                - { name: PRODUCE_COUNT, value: "2000" }
+              resources:
+                requests: { cpu: "250m", memory: "512Mi" }
+                limits: { cpu: "1", memory: "1Gi" }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+          volumes:
+            - name: data
+              persistentVolumeClaim: { claimName: llm-pipeline-data }

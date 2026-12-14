@@ -80,3 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t llm-data-pipeline-dashboard:ci llm-data-pipeline
+      - run: docker build -t llm-data-pipeline:ci -f llm-data-pipeline/Dockerfile.pipeline llm-data-pipeline
+      # Train image (large CPU torch download) is syntax-checked here and
+      # built on demand; see docs/deployment.md.
+      - run: docker buildx build --check -f llm-data-pipeline/Dockerfile.train llm-data-pipeline

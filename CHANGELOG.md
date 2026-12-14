@@ -3,6 +3,14 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/),
 versioning: [SemVer](https://semver.org/).
 
+## [Unreleased]
+### Added
+- Deployment artifacts: `Dockerfile.pipeline` (Spark batch/stream + producer,
+  JDK 17) and `Dockerfile.train`, Compose `pipeline`/`train` profiles,
+  Kubernetes manifests under `deploy/k8s/` (dashboard probes, pipeline/
+  producer CronJobs, training Job, RWX storage), `docs/deployment.md`, and
+  manifest guard tests (`tests/test_deployment_files.py`).
+
 ## [1.4.0] — 2026-12-14 (production-grade upgrade, branch `production-grade-upgrade`)
 
 ### Changed (breaking — read before upgrading)

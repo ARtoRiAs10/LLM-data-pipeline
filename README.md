@@ -43,6 +43,13 @@ ls data/shards/                                      # shard-*.parquet + *.linea
 Optional extras: `requirements-ml.txt` (torch training), `requirements-ops.txt`
 (pyspark/airflow/streamlit), `requirements-dev.txt` (tests/lint/security).
 
+## Deployment
+
+Docker images for every component (dashboard service, Spark pipeline +
+producer job, training job), Compose profiles, and Kubernetes manifests
+under [`deploy/k8s/`](deploy/k8s/) — build/push/apply steps, GPU notes, and
+rollback in [docs/deployment.md](docs/deployment.md).
+
 ## Configuration
 
 One validated entry point: `config.py` (`load_config()` — invalid env values
@@ -57,7 +64,7 @@ exist), `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_TOPIC`, quality thresholds
 cd llm-data-pipeline
 pip install -r requirements-dev.txt
 ruff check . && ruff format --check .
-python -m pytest -q                                # 122 collected (unit + BDD + integration)
+python -m pytest -q                                # 128 collected (unit + BDD + integration)
 python -m pytest --cov -q                        # coverage gate 78% (full suite with torch)
 python benchmarks/bench.py --n 2000 --repeat 3   # reproducible micro-benchmarks
 ```
@@ -77,7 +84,7 @@ where the scenario is deterministic).
 
 | Metric | Before (1.3.0) | After (1.4.0) | Improvement |
 |---|---|---|---|
-| Tests | 10 passed / 1 skipped (11 collected) | **121 passed / 1 skipped (122 collected)** | +111 tests |
+| Tests | 10 passed / 1 skipped (11 collected) | **127 passed / 1 skipped (128 collected)** | +117 tests |
 | Application-code coverage | 30.5% | **83.5%** (CI gate 78%) | +53.0 pp |
 | Ruff findings | 22 (default rules) | **0** (E,F,I,UP,B,S) | −100% under stricter rules |
 | Core pipeline e2e throughput | 230.5 docs/s | **252.8 docs/s** | +9.7% |
@@ -121,7 +128,7 @@ Reporting: [SECURITY.md](SECURITY.md).
 - [llm-data-pipeline/README.md](llm-data-pipeline/README.md) — detailed runbook (batch/streaming, DAG, training, dashboard)
 - [AUDIT.md](AUDIT.md) — detection evidence, P0/P1/P2 findings, fixes, assumptions, not-tested list
 - [BENCHMARKS.md](BENCHMARKS.md) — before/after benchmark method and tables
-- [docs/owasp-checklist.md](docs/owasp-checklist.md) · [docs/runbook.md](docs/runbook.md) · [docs/dataset-card.md](docs/dataset-card.md) · [docs/model-card.md](docs/model-card.md) · [docs/adr/](docs/adr/)
+- [docs/deployment.md](docs/deployment.md) · [docs/owasp-checklist.md](docs/owasp-checklist.md) · [docs/runbook.md](docs/runbook.md) · [docs/dataset-card.md](docs/dataset-card.md) · [docs/model-card.md](docs/model-card.md) · [docs/adr/](docs/adr/)
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md)
 
 License: GNU GPL-3.0-or-later (see [LICENSE](LICENSE)).

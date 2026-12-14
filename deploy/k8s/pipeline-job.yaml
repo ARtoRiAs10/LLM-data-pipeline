@@ -1,0 +1,77 @@
+# One-shot batch pipeline run: reads /data/data/raw, writes shards+lineage.
+# The CronJob schedules the same Job every 6 hours (Forbid = no overlap).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: pipeline-batch
+  namespace: llm-pipeline
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 7200
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+        fsGroup: 10002
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: pipeline
+          image: registry.example.com/llm-data-pipeline:1.4.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: { name: llm-pipeline-config }
+          env:
+            - { name: MODE, value: "batch" }
+            - { name: INPUT_PATH, value: "/data/data/raw" }
+          resources:
+            requests: { cpu: "1", memory: "2Gi" }
+            limits: { cpu: "4", memory: "8Gi" }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: llm-pipeline-data }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pipeline-batch-schedule
+  namespace: llm-pipeline
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 7200
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10002
+            fsGroup: 10002
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: pipeline
+              image: registry.example.com/llm-data-pipeline:1.4.0
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - configMapRef: { name: llm-pipeline-config }
+              env:
+                - { name: MODE, value: "batch" }
+                - { name: INPUT_PATH, value: "/data/data/raw" }
+              resources:
+                requests: { cpu: "1", memory: "2Gi" }
+                limits: { cpu: "4", memory: "8Gi" }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+          volumes:
+            - name: data
+              persistentVolumeClaim: { claimName: llm-pipeline-data }

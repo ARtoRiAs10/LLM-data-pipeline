@@ -1,0 +1,38 @@
+# Ad-hoc training Job reading shards from the shared PVC.
+# Submit with: kubectl -n llm-pipeline create -f deploy/k8s/train-job.yaml
+# (Job names must be unique per run -- edit metadata.name each time, or let
+# generateName do it by removing the name field in a copy.)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: train-run
+  namespace: llm-pipeline
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 14400
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10003
+        fsGroup: 10003
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: train
+          image: registry.example.com/llm-data-pipeline-train:1.4.0
+          imagePullPolicy: IfNotPresent
+          args: ["--steps", "500", "--batch-size", "8", "--seed", "42"]
+          envFrom:
+            - configMapRef: { name: llm-pipeline-config }
+          resources:
+            requests: { cpu: "2", memory: "4Gi" }
+            limits: { cpu: "8", memory: "16Gi" }
+            # GPU (requires the CUDA torch image, see docs/deployment.md):
+            # limits: { "nvidia.com/gpu": "1" }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: llm-pipeline-data }

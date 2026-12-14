@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+  namespace: llm-pipeline
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: dashboard }
+  template:
+    metadata:
+      labels: { app: dashboard }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: dashboard
+          # Build & push: see docs/deployment.md. Never deploy :latest.
+          image: registry.example.com/llm-data-pipeline-dashboard:1.4.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - "run"
+            - "dashboard/app.py"
+            - "--server.address=0.0.0.0"
+            - "--server.port=8501"
+            - "--server.headless=true"
+            - "--browser.gatherUsageStats=false"
+          envFrom:
+            - configMapRef: { name: llm-pipeline-config }
+          env:
+            - { name: PIPELINE_ROOT, value: "/data" }
+            - { name: DASHBOARD_AUTO_REFRESH, value: "0" }
+          ports:
+            - { containerPort: 8501, name: http }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests: { cpu: "250m", memory: "512Mi" }
+            limits: { cpu: "1", memory: "1Gi" }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: llm-pipeline-data }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard
+  namespace: llm-pipeline
+spec:
+  type: ClusterIP   # front it with an Ingress + your auth/TLS (see ingress.yaml)
+  selector: { app: dashboard }
+  ports:
+    - { port: 8501, targetPort: http, name: http }

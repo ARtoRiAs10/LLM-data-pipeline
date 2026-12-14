@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-pipeline
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - storage.yaml
+  - dashboard.yaml
+  - pipeline-job.yaml
+  - producer-cronjob.yaml
+  - train-job.yaml
+  # ingress.yaml intentionally excluded: set your real host/TLS/auth first.
+images:
+  - name: registry.example.com/llm-data-pipeline-dashboard
+    newName: registry.example.com/llm-data-pipeline-dashboard
+    newTag: "1.4.0"
+  - name: registry.example.com/llm-data-pipeline
+    newTag: "1.4.0"
+  - name: registry.example.com/llm-data-pipeline-train
+    newTag: "1.4.0"

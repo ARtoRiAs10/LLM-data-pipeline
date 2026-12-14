@@ -74,10 +74,14 @@ automation/docs at root (smallest safe change per SKILL.md principle 3).
 Done: `.env.example`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, runbook,
 dataset/model cards, ADR-0001, OWASP checklist (`docs/owasp-checklist.md`),
 `use_container_width` → `width="stretch"` (removed-API migration).
-Tracked follow-ups (need live infra to verify): Airflow 2.9.3→3.x and
-pyspark 3.5.1→4.x major upgrades, live-broker Kafka integration test,
-Spark-on-cluster smoke run, Java 17 runtime in CI (sandbox Java is 25, which
-Spark 3.5 does not support).
+Deployment artifacts (added after the initial audit pass, still on this
+branch): `Dockerfile.pipeline` (JDK 17 + PySpark, `MODE=batch|stream|producer`),
+`Dockerfile.train`, Compose `pipeline`/`train` profiles, and `deploy/k8s/`
+manifests guarded by `tests/test_deployment_files.py` — see
+`docs/deployment.md`. Tracked follow-ups (need live infra to verify): Airflow
+2.9.3→3.x and pyspark 3.5.1→4.x major upgrades, live-broker Kafka integration
+test, Spark-on-cluster/k8s smoke run, Java 17 runtime in CI (sandbox Java is
+25, which Spark 3.5 does not support).
 
 ## Not tested / honest limits
 
@@ -93,7 +97,7 @@ Spark 3.5 does not support).
 ## Gates after the upgrade
 
 lint **ok** (ruff, expanded rule set) | format **ok** | tests **ok**
-(122 collected: 121 passed, 1 skipped) | coverage **83.5%** app code
+(128 collected: 127 passed, 1 skipped) | coverage **83.5%** app code
 (gate 78, full suite with torch) | pip-audit core **clean** |
 bandit **0 high/medium** | build/run: core pipeline e2e + training smoke **ok**,
 Docker build **not verifiable in sandbox** (see above).
