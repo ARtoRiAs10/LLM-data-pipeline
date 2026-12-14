@@ -5,7 +5,7 @@
 #   pip install -r requirements-ml.txt    # torch training
 #   pip install -r requirements-ops.txt   # pyspark / airflow / streamlit
 #   pip install -r requirements-dev.txt   # tests, lint, security scanners
-datasketch==1.6.4
+datasketch==2.0.0
 langdetect==1.0.9
 tokenizers==0.23.3
 kafka-python>=2.3.2  # >=2.3.2 fixes PYSEC-2026-2190/2191 (2.0.2 vulnerable); tested with 3.0.13
