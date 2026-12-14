@@ -2,4 +2,4 @@
 # toy corpus and much smaller:
 #   pip install torch --index-url https://download.pytorch.org/whl/cpu
 -r requirements.txt
-torch>=2.1.0
+torch>=2.15.0
