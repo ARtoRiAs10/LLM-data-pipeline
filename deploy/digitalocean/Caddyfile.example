@@ -1,0 +1,10 @@
+# Optional HTTPS front for the dashboard on a Droplet.
+# Install Caddy (https://caddyserver.com/docs/install), point your domain's
+# A record at the droplet, copy this to /etc/caddy/Caddyfile, then:
+#   systemctl reload caddy
+# Caddy provisions a Let's Encrypt certificate automatically.
+# NOTE: Streamlit itself has no auth -- restrict this vhost with Caddy's
+# basic_auth / your VPN / a cloud firewall rule allowing only your IP on 443.
+dashboard.example.com {
+	reverse_proxy 127.0.0.1:8501
+}

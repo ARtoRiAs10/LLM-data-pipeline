@@ -122,6 +122,64 @@ provider above; compute dominates (VM €5–15/mo, or a k3s node ~€10/mo,
 training GPU only when you actually train — rent hourly, e.g. RunPod/Vast/
 cloud spot GPUs, mount the same bucket there).
 
+
+## DigitalOcean specifics (yes — it works well there)
+
+Three DO products, in order of fit for this project:
+
+### 1. Droplet + Docker Compose — recommended
+
+Closest to Option A above; the droplet's disk is your shared storage.
+
+1. [cloud.digitalocean.com](https://cloud.digitalocean.com) → **Create →
+   Droplet** → Ubuntu 24.04 LTS, plan **Basic (regular) 2 vCPU / 4 GB minimum**
+   (4 vCPU / 8 GB comfortable for Kafka+Spark+Streamlit together; storage
+   80 GB+ if you'll keep many shards). Add your **SSH key**.
+2. **Advanced options → User data**: paste
+   [`deploy/digitalocean/user-data.sh`](../deploy/digitalocean/user-data.sh)
+   (edit `REPO_URL`/`BRANCH` at its top first). It installs Docker, adds
+   4 GB swap (small droplets OOM building images without it), clones,
+   boots Kafka, produces sample data, runs the pipeline once, and starts
+   the dashboard.
+3. **Networking → cloud firewall**: allow **22 from your IP only**; do
+   **not** open 8501 (the dashboard binds `127.0.0.1` by design). Reach it
+   via `ssh -L 8501:127.0.0.1:8501 root@<droplet-ip>`, or put the example
+   [`Caddyfile`](../deploy/digitalocean/Caddyfile.example) in front for
+   HTTPS on 443.
+4. Watch first-boot: `ssh root@<ip> journalctl -u cloud-final -f`.
+
+Daily ops are plain Compose (`docker compose --profile pipeline run --rm pipeline`, etc. — see [deployment.md](deployment.md) §1). Attach a **DO Volume** (Marketplace → Volumes) and mount it at the app's `data/` path if you need more disk than the droplet SSD.
+
+Shared storage on a droplet = a **Spaces** bucket mounted with rclone
+(instead of/in addition to local disk), e.g. for backups or multi-droplet
+sharing: cloud.digitalocean.com → **Spaces → Create Space** (region near
+the droplet, e.g. `nyc3` → endpoint `https://nyc3.digitaloceanspaces.com`)
+→ **API → Spaces Keys → Generate New Key** (save the secret once — it
+won't be shown again), then on the droplet:
+
+```bash
+rclone config   # new remote: type s3, endpoint above, your Spaces key/secret
+rclone mount myspaces:your-bucket /mnt/llm-data --vfs-cache-mode full --allow-other --daemon
+PIPELINE_ROOT=/mnt/llm-data python3 scripts/check_storage_mount.py
+```
+
+### 2. DOKS (managed Kubernetes) — when you outgrow one droplet
+
+cloud.digitalocean.com → **Create → Kubernetes (DOKS)** → apply
+`kubectl apply -k deploy/k8s/`. For the shared PVC use the
+[Spaces CSI driver](https://docs.digitalocean.com/products/kubernetes/how-to/use-spaces-csi-driver/)
+(RWX volumes backed by a Spaces bucket — set that storage class in
+`deploy/k8s/storage.yaml`); DO Block Storage volumes are **RWX-unsupported
+(RWO only)**, so they're only fine if pipeline/train/dashboard pods are
+pinned to a single node.
+
+### 3. App Platform — dashboard only
+
+App Platform services accept our `$PORT`-aware dashboard Dockerfile, but
+its containers have **ephemeral filesystems and no fuse/volume mounts**, so
+the pipeline/training jobs and shared local data don't fit there. Use it
+only as the public dashboard front-end (with data synced in), or not at all.
+
 ## Which should *you* pick?
 
 - **Just want it running:** Option A (one Hetzner VM + Compose).

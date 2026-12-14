@@ -125,3 +125,14 @@ def test_dashboard_dockerfile_honours_paas_port():
     text = open(os.path.join(PROJ, "Dockerfile")).read()
     assert "${PORT:-8501}" in text  # Render/Fly/Railway inject $PORT
     assert "JSONArgsRecommended" in text  # shell-form CMD is intentional, documented
+
+
+def test_digitalocean_artifacts():
+    do_dir = os.path.join(ROOT, "deploy", "digitalocean")
+    user_data = open(os.path.join(do_dir, "user-data.sh")).read()
+    assert "docker-compose-v2" in user_data
+    assert "--profile pipeline" in user_data and "--profile dashboard" in user_data
+    assert "check_storage_mount.py" in user_data
+    assert "swapfile" in user_data  # small droplets need swap to build images
+    caddy = open(os.path.join(do_dir, "Caddyfile.example")).read()
+    assert "reverse_proxy 127.0.0.1:8501" in caddy

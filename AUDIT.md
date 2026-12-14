@@ -97,7 +97,7 @@ test, Spark-on-cluster/k8s smoke run, Java 17 runtime in CI (sandbox Java is
 ## Gates after the upgrade
 
 lint **ok** (ruff, expanded rule set) | format **ok** | tests **ok**
-(133 collected: 132 passed, 1 skipped) | coverage **83.5%** app code
+(134 collected: 133 passed, 1 skipped) | coverage **83.5%** app code
 (gate 78, full suite with torch) | pip-audit core **clean** |
 bandit **0 high/medium** | build/run: core pipeline e2e + training smoke **ok**,
 Docker build **not verifiable in sandbox** (see above).

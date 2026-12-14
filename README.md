@@ -67,7 +67,7 @@ exist), `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_TOPIC`, quality thresholds
 cd llm-data-pipeline
 pip install -r requirements-dev.txt
 ruff check . && ruff format --check .
-python -m pytest -q                                # 133 collected (unit + BDD + integration)
+python -m pytest -q                                # 134 collected (unit + BDD + integration)
 python -m pytest --cov -q                        # coverage gate 78% (full suite with torch)
 python benchmarks/bench.py --n 2000 --repeat 3   # reproducible micro-benchmarks
 ```
@@ -87,7 +87,7 @@ where the scenario is deterministic).
 
 | Metric | Before (1.3.0) | After (1.4.0) | Improvement |
 |---|---|---|---|
-| Tests | 10 passed / 1 skipped (11 collected) | **132 passed / 1 skipped (133 collected)** | +122 tests |
+| Tests | 10 passed / 1 skipped (11 collected) | **133 passed / 1 skipped (134 collected)** | +123 tests |
 | Application-code coverage | 30.5% | **83.5%** (CI gate 78%) | +53.0 pp |
 | Ruff findings | 22 (default rules) | **0** (E,F,I,UP,B,S) | −100% under stricter rules |
 | Core pipeline e2e throughput | 230.5 docs/s | **252.8 docs/s** | +9.7% |
