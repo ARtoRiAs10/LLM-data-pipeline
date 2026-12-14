@@ -1,10 +1,10 @@
 # Ops extras: Spark job, Airflow DAG, Streamlit dashboard.
 # Airflow pins its transitives tightly: if resolution fails, install it with
 # the official constraints file (Python 3.11/3.12, Airflow 2.9.3):
-#   pip install "apache-airflow==2.9.3" --constraint \
+#   pip install "apache-airflow==3.4.1" --constraint \
 #     "https://raw.githubusercontent.com/apache/airflow/constraints-2.9.3/constraints-3.12.txt"
 # Spark additionally needs a JDK 8/11/17 on PATH (NOT 21+ / 25).
 -r requirements.txt
 pyspark==3.5.1
-apache-airflow==2.9.3
+apache-airflow==3.4.1
 streamlit>=1.51.0  # width="stretch" API; tested with 1.68.0
