@@ -5,6 +5,6 @@
 #     "https://raw.githubusercontent.com/apache/airflow/constraints-2.9.3/constraints-3.12.txt"
 # Spark additionally needs a JDK 8/11/17 on PATH (NOT 21+ / 25).
 -r requirements.txt
-pyspark==3.5.1
+pyspark==4.3.0
 apache-airflow==2.9.3
 streamlit>=1.51.0  # width="stretch" API; tested with 1.68.0
