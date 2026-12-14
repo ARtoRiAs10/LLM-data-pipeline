@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: llm-data-pipeline
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: llm-data-pipeline/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: llm-data-pipeline/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      # torch-dependent tests skip cleanly without torch (importorskip);
+      # the `training` job below installs torch, runs the FULL suite, and
+      # is where the coverage gate (pyproject fail_under) is enforced --
+      # a torch-less core run cannot cover training/model.py by construction.
+      - run: python -m pytest --cov --cov-fail-under=0 --cov-report=term-missing -q -m "not torch"
+
+  training:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: llm-data-pipeline/requirements-ml.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pytest --cov --cov-report=term-missing -q
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: llm-data-pipeline/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pip-audit -r requirements.txt -r requirements-dev.txt --strict
+      # Ops/ml pins (airflow 2.9.3 / pyspark 3.5.1) are known-old; audit them
+      # non-blocking until the major upgrade lands (see docs/owasp-checklist.md).
+      - run: pip-audit -r requirements-ml.txt -r requirements-ops.txt || echo "::warning::vulnerabilities in ops/ml pins (tracked, see docs/owasp-checklist.md)"
+      - run: bandit -r config.py kafka_stream spark_pipeline training dashboard/loaders.py scripts -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t llm-data-pipeline-dashboard:ci llm-data-pipeline

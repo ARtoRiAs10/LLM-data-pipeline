@@ -1,0 +1,78 @@
+{
+  "n_docs": 2000,
+  "repeat": 3,
+  "pipeline_root": "/tmp/llm-pipeline-bench-1gvrevxr",
+  "dedup_exact": {
+    "samples_s": [
+      0.0764,
+      0.0667,
+      0.0679
+    ],
+    "mean_s": 0.0703,
+    "min_s": 0.0667,
+    "result": 1784
+  },
+  "dedup_near_500": {
+    "samples_s": [
+      0.7722,
+      0.8938,
+      1.1094
+    ],
+    "mean_s": 0.9251,
+    "min_s": 0.7722,
+    "result": 413
+  },
+  "quality_filter": {
+    "samples_s": [
+      9.0137,
+      5.8305,
+      5.9181
+    ],
+    "mean_s": 6.9208,
+    "min_s": 5.8305,
+    "result": 1840
+  },
+  "tokenizer_train_encode500": {
+    "samples_s": [
+      0.4438,
+      0.4259,
+      0.3816
+    ],
+    "mean_s": 0.4171,
+    "min_s": 0.3816,
+    "result": 500
+  },
+  "run_core_pipeline_e2e": {
+    "samples_s": [
+      9.2167,
+      8.6175,
+      8.1954
+    ],
+    "mean_s": 8.6765,
+    "min_s": 8.1954,
+    "result": {
+      "run_id": "bench-674253538"
+    },
+    "throughput_docs_per_sec": 230.5
+  },
+  "dataset_iterate_all_shards": {
+    "samples_s": [
+      0.1178,
+      0.0858,
+      0.0891
+    ],
+    "mean_s": 0.0976,
+    "min_s": 0.0858,
+    "result": 702
+  },
+  "model_fwd_bwd_step_bs8_seq512": {
+    "samples_s": [
+      3.1257,
+      2.6385,
+      2.6665
+    ],
+    "mean_s": 2.8102,
+    "min_s": 2.6385,
+    "result": 6.6184
+  }
+}

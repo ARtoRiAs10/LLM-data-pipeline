@@ -18,3 +18,12 @@ airflow-webserver.pid
 logs/
 .venv/
 venv/
+
+# --- production-grade additions ---
+.env
+.coverage
+htmlcov/
+*.pt
+*.parquet
+*.tmp
+.ruff_cache/

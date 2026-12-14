@@ -1,0 +1,64 @@
+# Project tooling configuration. Runtime/build config lives here instead of
+# scattered pytest.ini / setup.cfg files; dependency lists stay in the
+# requirements*.txt files (see README "Installation" for which to use).
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-data-pipeline"
+version = "1.4.0"
+description = "LLM pretraining data infrastructure: Kafka ingestion, Spark dedup/quality/tokenize/shard pipeline, Airflow orchestration, DDP training, Streamlit dashboard."
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = { text = "GPL-3.0-or-later" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = ["benchmarks/before.json"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = [
+    # dashboard/app.py is a Streamlit script, not a library module.
+    "S101",  # asserts in Streamlit/DAG guard code are intentional
+]
+
+[tool.ruff.lint.per-file-ignores]
+"dashboard/app.py" = ["E402"]  # sys.path bootstrap before local imports
+"airflow_dags/*.py" = ["E402"]
+"tests/*.py" = ["S101"]  # asserts are the test oracle
+"benchmarks/*.py" = ["S101", "S311"]  # seeded synthetic-data RNG, not crypto
+# random.Random here generates synthetic corpus text; doc_ids use uuid4.
+"kafka_stream/sample_sources.py" = ["S311"]
+"kafka_stream/producer.py" = ["S311"]
+"scripts/*.py" = ["S311"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-q"
+markers = [
+    "bdd: behaviour-driven scenarios (pytest-bdd, tests/features/)",
+    "torch: requires torch (skipped when absent)",
+]
+
+[tool.coverage.run]
+source = ["."]
+omit = [
+    "*/tests/*",
+    "*/benchmarks/*",
+    "dashboard/app.py",
+    "airflow_dags/*",
+    "scripts/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+# Gate applies to the measured core (source= above), NOT tests themselves.
+# ~5pp below the measured 83.5% (full suite, with torch) at the 1.4.0
+# upgrade. Enforced in CI's `training` job (full suite + torch); the
+# torch-less core job reports coverage with --cov-fail-under=0. Raise, never lower.
+fail_under = 78

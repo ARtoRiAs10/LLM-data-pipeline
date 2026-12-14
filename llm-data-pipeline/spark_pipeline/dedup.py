@@ -16,14 +16,14 @@ tested in isolation, and are also what the Spark job calls per-partition
 stateful dedup logic (building a local LSH index) efficiently in Spark
 instead of using a naive UDF per row.
 """
+
 import hashlib
 import re
 from dataclasses import dataclass
-from typing import Iterable
 
 from datasketch import MinHash, MinHashLSH
 
-from config import MINHASH_NUM_PERM, MINHASH_SHINGLE_SIZE, LSH_JACCARD_THRESHOLD
+from config import LSH_JACCARD_THRESHOLD, MINHASH_NUM_PERM, MINHASH_SHINGLE_SIZE
 
 
 def normalize_text(text: str) -> str:
@@ -42,7 +42,7 @@ def word_shingles(text: str, k: int = MINHASH_SHINGLE_SIZE):
     words = normalize_text(text).split()
     if len(words) < k:
         return {" ".join(words)} if words else set()
-    return {" ".join(words[i:i + k]) for i in range(len(words) - k + 1)}
+    return {" ".join(words[i : i + k]) for i in range(len(words) - k + 1)}
 
 
 def build_minhash(text: str, num_perm: int = MINHASH_NUM_PERM) -> MinHash:
@@ -56,7 +56,7 @@ def build_minhash(text: str, num_perm: int = MINHASH_NUM_PERM) -> MinHash:
 class DedupResult:
     doc_id: str
     is_duplicate: bool
-    dup_type: str | None      # "exact" | "near" | None
+    dup_type: str | None  # "exact" | "near" | None
     duplicate_of: str | None  # doc_id of the retained document it duplicates
 
 
@@ -75,9 +75,9 @@ def dedup_exact(docs: list[dict]) -> tuple[list[dict], list[DedupResult]]:
     return kept, results
 
 
-def dedup_near(docs: list[dict],
-                threshold: float = LSH_JACCARD_THRESHOLD,
-                num_perm: int = MINHASH_NUM_PERM) -> tuple[list[dict], list[DedupResult]]:
+def dedup_near(
+    docs: list[dict], threshold: float = LSH_JACCARD_THRESHOLD, num_perm: int = MINHASH_NUM_PERM
+) -> tuple[list[dict], list[DedupResult]]:
     """
     Second pass: MinHash/LSH near-duplicate dedup over documents that survived
     exact dedup. Keeps the first-seen document in each near-dup cluster.
@@ -87,6 +87,14 @@ def dedup_near(docs: list[dict],
     kept, results = [], []
 
     for d in docs:
+        if not word_shingles(d["text"]):
+            # Empty-text docs have an empty MinHash signature; inserting one
+            # into the LSH index would make every later empty doc a
+            # 'near-duplicate' of it. Keep them here and let the quality
+            # filter reject them with a proper reason.
+            kept.append(d)
+            results.append(DedupResult(d["doc_id"], False, None, None))
+            continue
         mh = build_minhash(d["text"], num_perm=num_perm)
         candidates = lsh.query(mh)
         if candidates:

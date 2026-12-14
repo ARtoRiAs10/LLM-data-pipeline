@@ -1,7 +1,7 @@
 import os
 import uuid
 
-from spark_pipeline.tokenizer_utils import train_tokenizer, encode_documents
+from spark_pipeline.tokenizer_utils import encode_documents, train_tokenizer
 
 CORPUS = [
     "The quick brown fox jumps over the lazy dog near the river bank.",
@@ -16,8 +16,7 @@ def test_train_tokenizer_and_encode_documents(tmp_path):
     assert os.path.exists(tok_path)
     assert tokenizer.get_vocab_size() > 0
 
-    docs = [{"doc_id": str(uuid.uuid4()), "source_id": "web_crawl", "text": t}
-            for t in CORPUS[:2]]
+    docs = [{"doc_id": str(uuid.uuid4()), "source_id": "web_crawl", "text": t} for t in CORPUS[:2]]
     encoded = encode_documents(tokenizer, docs)
 
     assert len(encoded) == 2

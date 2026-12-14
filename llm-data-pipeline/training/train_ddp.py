@@ -15,22 +15,34 @@ Single-process (CPU/dev) run:
 Multi-process DDP run (e.g. 4 GPUs on one node):
     torchrun --standalone --nproc_per_node=4 -m training.train_ddp --steps 2000
 """
+
 import argparse
 import os
+import random
 import time
 import uuid
 
+import numpy as np
 import torch
 import torch.distributed as dist
+from tokenizers import Tokenizer
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader
 
-from config import SEQ_LEN, VOCAB_SIZE, CHECKPOINT_DIR
-from tokenizers import Tokenizer
-from spark_pipeline.tokenizer_utils import TOKENIZER_PATH
+from config import CHECKPOINT_DIR, SEQ_LEN
 from spark_pipeline.metrics import log_train_step
-from training.model import TinyDecoderLM
+from spark_pipeline.tokenizer_utils import TOKENIZER_PATH
 from training.dataset import ShardedTokenDataset
+from training.model import TinyDecoderLM
+
+
+def seed_everything(seed: int) -> None:
+    """Seed python/numpy/torch RNGs so a training run is reproducible."""
+    random.seed(seed)
+    np.random.seed(seed % (2**32))
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 
 def is_distributed():
@@ -59,31 +71,48 @@ def main():
     ap.add_argument("--n-heads", type=int, default=4)
     ap.add_argument("--log-every", type=int, default=10)
     ap.add_argument("--run-id", default=None)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--grad-clip", type=float, default=1.0)
     args = ap.parse_args()
+    seed_everything(args.seed)
 
     distributed = is_distributed()
     if distributed:
         rank, world_size, device = setup_ddp()
     else:
-        rank, world_size, device = 0, 1, (torch.device("cuda") if torch.cuda.is_available()
-                                           else torch.device("cpu"))
+        rank, world_size, device = (
+            0,
+            1,
+            (torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")),
+        )
 
     run_id = args.run_id or f"train-{uuid.uuid4().hex[:8]}"
 
     tokenizer = Tokenizer.from_file(TOKENIZER_PATH)
     vocab_size = tokenizer.get_vocab_size()
 
-    dataset = ShardedTokenDataset(seq_len=SEQ_LEN, pad_id=tokenizer.token_to_id("<pad>") or 0)
+    dataset = ShardedTokenDataset(
+        seq_len=SEQ_LEN,
+        pad_id=(
+            tokenizer.token_to_id("<pad>") if tokenizer.token_to_id("<pad>") is not None else 0
+        ),
+    )
     loader = DataLoader(dataset, batch_size=args.batch_size, drop_last=True)
 
-    model = TinyDecoderLM(vocab_size=vocab_size, seq_len=SEQ_LEN, d_model=args.d_model,
-                           n_layers=args.n_layers, n_heads=args.n_heads).to(device)
+    model = TinyDecoderLM(
+        vocab_size=vocab_size,
+        seq_len=SEQ_LEN,
+        d_model=args.d_model,
+        n_layers=args.n_layers,
+        n_heads=args.n_heads,
+    ).to(device)
     if distributed:
         model = DDP(model, device_ids=[device.index] if device.type == "cuda" else None)
 
     optim = torch.optim.AdamW(model.parameters(), lr=args.lr)
 
     step = 0
+    epoch = 0
     t_last = time.time()
     tokens_since_log = 0
     data_iter = iter(loader)
@@ -92,14 +121,22 @@ def main():
         try:
             x, y = next(data_iter)
         except StopIteration:
+            epoch += 1
             data_iter = iter(loader)
-            x, y = next(data_iter)
+            try:
+                x, y = next(data_iter)
+            except StopIteration as exc:
+                raise RuntimeError(
+                    "training dataset yielded no batches (no usable shards?)"
+                ) from exc
 
         x, y = x.to(device), y.to(device)
         _, loss = model(x, y)
 
         optim.zero_grad()
         loss.backward()
+        if args.grad_clip > 0:
+            torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
         optim.step()
 
         step += 1
@@ -108,17 +145,21 @@ def main():
         if rank == 0 and step % args.log_every == 0:
             now = time.time()
             tok_per_sec = tokens_since_log / max(now - t_last, 1e-6)
-            log_train_step(run_id, step, epoch=0, loss=loss.item(),
-                            lr=args.lr, tokens_per_sec=tok_per_sec)
-            print(f"[train:{run_id}] step={step} loss={loss.item():.4f} "
-                  f"tok/s={tok_per_sec:.1f}")
+            log_train_step(
+                run_id, step, epoch=epoch, loss=loss.item(), lr=args.lr, tokens_per_sec=tok_per_sec
+            )
+            print(f"[train:{run_id}] step={step} loss={loss.item():.4f} tok/s={tok_per_sec:.1f}")
             t_last, tokens_since_log = now, 0
 
     if rank == 0:
         os.makedirs(CHECKPOINT_DIR, exist_ok=True)
         ckpt_path = os.path.join(CHECKPOINT_DIR, f"{run_id}.pt")
         state = (model.module if distributed else model).state_dict()
-        torch.save(state, ckpt_path)
+        # Atomic checkpoint: a crash mid-save must not leave a truncated
+        # .pt that a later resume would choke on.
+        tmp_path = ckpt_path + ".tmp"
+        torch.save(state, tmp_path)
+        os.replace(tmp_path, ckpt_path)
         print(f"[train:{run_id}] saved checkpoint to {ckpt_path}")
 
     if distributed:
