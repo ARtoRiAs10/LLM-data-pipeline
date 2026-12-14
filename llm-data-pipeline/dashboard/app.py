@@ -45,6 +45,27 @@ if st.sidebar.button("Refresh now") or auto_refresh:
     pass  # rerun logic handled at bottom of script
 
 pipeline_df, skipped_pipeline = load_jsonl(PIPELINE_METRICS_PATH)
+if pipeline_df.empty and os.environ.get("DEMO_MODE", "").lower() == "true":
+    # Streamlit Cloud demo: no backend/metrics on the host — show sample runs
+    # so the dashboard layout/charts are visible. Real deploys leave this off.
+    import time as _time
+
+    _now = _time.time()
+    pipeline_df = pd.DataFrame([
+        {"run_id": "demo-1", "mode": "batch", "timestamp": _now - 7200,
+         "n_raw_documents": 3000, "n_after_dedup": 2640, "n_after_quality_filter": 2380,
+         "n_output_shards": 5, "elapsed_seconds": 11.9, "throughput_docs_per_sec": 252.0,
+         "n_exact_duplicates_removed": 120, "n_near_duplicates_removed": 240,
+         "dedup_rate": 0.12, "quality_rejection_rate": 0.098,
+         "reject_reason_counts": {"too_short": 180, "high_perplexity": 80}},
+        {"run_id": "demo-2", "mode": "batch", "timestamp": _now - 3600,
+         "n_raw_documents": 3200, "n_after_dedup": 2816, "n_after_quality_filter": 2550,
+         "n_output_shards": 6, "elapsed_seconds": 12.4, "throughput_docs_per_sec": 258.0,
+         "n_exact_duplicates_removed": 128, "n_near_duplicates_removed": 256,
+         "dedup_rate": 0.12, "quality_rejection_rate": 0.094,
+         "reject_reason_counts": {"too_short": 190, "disallowed_language": 76}},
+    ])
+    st.info("Demo mode — showing sample pipeline runs (no live backend attached).")
 train_df, skipped_train = load_jsonl(TRAIN_METRICS_PATH)
 lineage_df, skipped_lineage = load_lineage(SHARDS_DIR)
 skipped_total = skipped_pipeline + skipped_train + skipped_lineage

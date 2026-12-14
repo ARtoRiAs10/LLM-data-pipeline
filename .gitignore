@@ -24,3 +24,4 @@ llm-data-pipeline/data/checkpoints/*
 !llm-data-pipeline/data/metrics/.gitkeep
 !llm-data-pipeline/data/tokenizer/.gitkeep
 !llm-data-pipeline/data/checkpoints/.gitkeep
+.streamlit/secrets.toml
