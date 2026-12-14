@@ -1,5 +1,7 @@
 # Shared RWX storage for shards/tokenizer/metrics/checkpoints.
 # Replace storageClassName with your cluster's RWX class (e.g. NFS, CephFS,
+# EFS/Filestore/Azure Files, or JuiceFS over an S3/R2/GCS bucket --
+# full provider walkthrough in docs/hosting.md),
 # Azure File, EFS). For a single-node demo you can delete this file and the
 # volumeClaimTemplates/volumes below and let each pod use an emptyDir --
 # but then shards produced by the pipeline Job are invisible to training.

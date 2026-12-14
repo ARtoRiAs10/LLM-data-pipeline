@@ -67,7 +67,7 @@ exist), `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_TOPIC`, quality thresholds
 cd llm-data-pipeline
 pip install -r requirements-dev.txt
 ruff check . && ruff format --check .
-python -m pytest -q                                # 128 collected (unit + BDD + integration)
+python -m pytest -q                                # 133 collected (unit + BDD + integration)
 python -m pytest --cov -q                        # coverage gate 78% (full suite with torch)
 python benchmarks/bench.py --n 2000 --repeat 3   # reproducible micro-benchmarks
 ```
@@ -87,7 +87,7 @@ where the scenario is deterministic).
 
 | Metric | Before (1.3.0) | After (1.4.0) | Improvement |
 |---|---|---|---|
-| Tests | 10 passed / 1 skipped (11 collected) | **127 passed / 1 skipped (128 collected)** | +117 tests |
+| Tests | 10 passed / 1 skipped (11 collected) | **132 passed / 1 skipped (133 collected)** | +122 tests |
 | Application-code coverage | 30.5% | **83.5%** (CI gate 78%) | +53.0 pp |
 | Ruff findings | 22 (default rules) | **0** (E,F,I,UP,B,S) | −100% under stricter rules |
 | Core pipeline e2e throughput | 230.5 docs/s | **252.8 docs/s** | +9.7% |
@@ -131,7 +131,7 @@ Reporting: [SECURITY.md](SECURITY.md).
 - [llm-data-pipeline/README.md](llm-data-pipeline/README.md) — detailed runbook (batch/streaming, DAG, training, dashboard)
 - [AUDIT.md](AUDIT.md) — detection evidence, P0/P1/P2 findings, fixes, assumptions, not-tested list
 - [BENCHMARKS.md](BENCHMARKS.md) — before/after benchmark method and tables
-- [docs/deployment.md](docs/deployment.md) · [docs/owasp-checklist.md](docs/owasp-checklist.md) · [docs/runbook.md](docs/runbook.md) · [docs/dataset-card.md](docs/dataset-card.md) · [docs/model-card.md](docs/model-card.md) · [docs/adr/](docs/adr/)
+- [docs/deployment.md](docs/deployment.md) · [docs/hosting.md](docs/hosting.md) (platforms compared + where to get shared storage: S3/GCS/R2/B2/MinIO buckets mounted at `PIPELINE_ROOT`) · [docs/owasp-checklist.md](docs/owasp-checklist.md) · [docs/runbook.md](docs/runbook.md) · [docs/dataset-card.md](docs/dataset-card.md) · [docs/model-card.md](docs/model-card.md) · [docs/adr/](docs/adr/)
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md)
 
 License: GNU GPL-3.0-or-later (see [LICENSE](LICENSE)).

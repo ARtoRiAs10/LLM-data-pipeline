@@ -10,7 +10,7 @@ under a fresh temporary `PIPELINE_ROOT`.
 
 | Metric | Before | After | Δ |
 |---|---|---|---|
-| Tests (collected) | 11 (10 passed, 1 skipped) | 128 (127 passed, 1 skipped) | +117 tests, DAG-skip preserved (no Airflow) |
+| Tests (collected) | 11 (10 passed, 1 skipped) | 133 (132 passed, 1 skipped) | +122 tests, DAG-skip preserved (no Airflow) |
 | Application-code coverage | 30.5% (188/617 stmts) | **83.5%** (743/890 stmts, gate 78%) | +53.0 pp |
 | Ruff findings (default rules before / E,F,I,UP,B,S after) | 22 | **0** | −100% under a *stricter* ruleset |
 | pip-audit (core requirements) | 4 advisories (`kafka-python` 2.0.2) | **0** | fixed by pin upgrade |

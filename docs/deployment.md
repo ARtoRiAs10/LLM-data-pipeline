@@ -100,7 +100,14 @@ and set `PIPELINE_ROOT` to the same data volume. Validation status: manifests
 are schema-checked by `tests/test_deployment_files.py` in CI and Dockerfiles
 are built in CI; no live cluster run was performed for 1.4.0 (see AUDIT.md).
 
-## 3. Streamlit & similar PaaS hosting (dashboard ONLY)
+## 3. Hosting platforms & shared storage
+
+See **[hosting.md](hosting.md)** for the full platform comparison
+(one-VM Compose, managed k8s, PaaS jobs) and step-by-step shared-storage
+walkthroughs (S3/GCS/R2/B2/MinIO buckets mounted at `PIPELINE_ROOT`,
+verified with `scripts/check_storage_mount.py`).
+
+## 4. Streamlit & similar PaaS hosting (dashboard ONLY)
 
 The **dashboard** is a plain Streamlit app — it deploys anywhere Streamlit
 runs. The **pipeline, producer and training jobs do not**: Streamlit
